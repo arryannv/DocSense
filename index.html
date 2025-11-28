@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TwinMind AI Companion</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #6c757d;
+            --success-color: #28a745;
+            --danger-color: #dc3545;
+            --background-light: #f8f9fa;
+            --card-background: #ffffff;
+            --border-color: #dee2e6;
+            --text-color: #343a40;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--background-light);
+            color: var(--text-color);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+        }
+
+        .container {
+            display: flex;
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-card {
+            background-color: var(--card-background);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            flex: 1;
+            min-width: 45%;
+        }
+
+        h2 {
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            color: var(--text-color);
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        input[type="file"] {
+            padding: 10px 0;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+            transition: background-color 0.3s ease;
+            position: relative; /* For spinner alignment */
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #0056b3;
+        }
+
+        button:disabled {
+            background-color: var(--secondary-color);
+            cursor: not-allowed;
+        }
+
+        .status-message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            font-weight: 600;
+            display: none;
+            word-wrap: break-word;
+        }
+
+        .status-success {
+            background-color: #d4edda;
+            color: var(--success-color);
+        }
+
+        .status-danger {
+            background-color: #f8d7da;
+            color: var(--danger-color);
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-left: 10px;
+            vertical-align: middle;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .sources-list {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: var(--secondary-color);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🧠 TwinMind AI Companion</h1>
+        <p>A personal AI system for multi-modal data ingestion and intelligent Q&A.</p>
+    </header>
+
+    <div class="container">
+        <div class="section-card">
+            <h2>1. Data Ingestion (Upload)</h2>
+            <form id="uploadForm">
+                <label for="fileInput">Select File (PDF or DOCX):</label>
+                <input type="file" id="fileInput" required>
+
+                <label for="fileType">File Type:</label>
+                <select id="fileType" required>
+                    <option value="document">Document (PDF/DOCX)</option>
+                    <option value="audio">Audio (WAV/MP3)</option>
+                </select>
+
+                <label for="uploadUserId">User ID:</label>
+                <input type="text" id="uploadUserId" value="default_user" required>
+
+                <button type="submit" id="uploadButton">
+                    Upload and Process
+                </button>
+            </form>
+            <div id="uploadStatus" class="status-message"></div>
+        </div>
+
+        <div class="section-card">
+            <h2>2. Intelligent Q&A (RAG)</h2>
+            <form id="qaForm">
+                <label for="qaUserId">User ID:</label>
+                <input type="text" id="qaUserId" value="default_user" required>
+
+                <label for="queryInput">Your Question:</label>
+                <textarea id="queryInput" rows="4" placeholder="e.g., What is RAG and how does it help LLMs?" required></textarea>
+
+                <button type="submit" id="qaButton">
+                    Get Answer
+                </button>
+            </form>
+
+            <div id="answerSection" style="margin-top: 30px; padding: 15px; border: 1px solid var(--border-color); border-radius: 4px; background-color: var(--background-light);">
+                <p><strong>AI Answer:</strong></p>
+                <p id="aiAnswer" style="white-space: pre-wrap; color: var(--text-color);">Awaiting question...</p>
+                <p class="sources-list"><strong>Sources:</strong> <span id="sourcesList">None</span></p>
+            </div>
+            <div id="qaStatus" class="status-message"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+
+        // --- Utility Functions ---
+        function setButtonState(buttonId, state, text) {
+            const button = document.getElementById(buttonId);
+            const spinner = button.querySelector('.spinner') || document.createElement('span');
+            spinner.className = 'spinner';
+
+            if (!button.contains(spinner)) {
+                button.appendChild(spinner);
+            }
+
+            button.disabled = state === 'loading';
+            spinner.style.display = state === 'loading' ? 'inline-block' : 'none';
+            
+            // Set text only if state is not loading, to prevent overwriting spinner
+            if (state !== 'loading') {
+                button.textContent = text;
+            } else if (button.textContent !== text) {
+                // Prepend text before spinner if loading
+                button.textContent = text;
+                button.appendChild(spinner);
+            }
+        }
+
+        function displayStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerText = message;
+            element.className = `status-message status-${type}`;
+            element.style.display = 'block';
+        }
+
+        // --- 1. Upload Function ---
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('fileInput');
+            const fileType = document.getElementById('fileType').value;
+            const userId = document.getElementById('uploadUserId').value;
+            const statusDiv = document.getElementById('uploadStatus');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                displayStatus('uploadStatus', 'Please select a file.', 'danger');
+                return;
+            }
+
+            setButtonState('uploadButton', 'loading', 'Processing...');
+            statusDiv.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('file_type', fileType);
+            formData.append('user_id', userId);
+
+            try {
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    const message = `✅ Success! Task ID: ${result.task_id}. File: ${result.filename}. The background worker is processing this.`;
+                    displayStatus('uploadStatus', message, 'success');
+                } else {
+                    const message = `❌ Upload Failed (${response.status}): ${result.detail || 'Unknown error.'}`;
+                    displayStatus('uploadStatus', message, 'danger');
+                }
+            } catch (error) {
+                displayStatus('uploadStatus', `❌ Network Error: Could not connect to the API. Ensure Uvicorn and Redis are running.`, 'danger');
+                console.error("Upload Error:", error);
+            } finally {
+                setButtonState('uploadButton', 'ready', 'Upload and Process');
+            }
+        });
+
+        // --- 2. Q&A Function ---
+        document.getElementById('qaForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const userId = document.getElementById('qaUserId').value;
+            const query = document.getElementById('queryInput').value;
+            const answerP = document.getElementById('aiAnswer');
+            const sourcesSpan = document.getElementById('sourcesList');
+            const statusDiv = document.getElementById('qaStatus');
+
+            setButtonState('qaButton', 'loading', 'Thinking...');
+            statusDiv.style.display = 'none';
+            answerP.innerText = 'Searching context and synthesizing answer...';
+            sourcesSpan.innerText = '...';
+
+            try {
+                const response = await fetch(`${API_URL}/ask`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, query: query })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    answerP.innerText = result.answer;
+                    sourcesSpan.innerText = result.context_sources.length > 0
+                        ? result.context_sources.join(', ')
+                        : 'None retrieved.';
+                    
+                    // Clear the status message on success
+                    statusDiv.style.display = 'none';
+                } else {
+                    answerP.innerText = `Error: ${result.detail || 'Could not process the request.'}`;
+                    sourcesSpan.innerText = 'None';
+                    displayStatus('qaStatus', `❌ Q&A Failed (${response.status}): ${result.detail || 'Unknown error.'}`, 'danger');
+                }
+            } catch (error) {
+                answerP.innerText = 'Error: Network or API connection failed.';
+                sourcesSpan.innerText = 'None';
+                displayStatus('qaStatus', `❌ Network Error: Could not connect to the API. Ensure Uvicorn is running.`, 'danger');
+                console.error("Q&A Error:", error);
+            } finally {
+                setButtonState('qaButton', 'ready', 'Get Answer');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+fastapi[all]  # Includes Uvicorn for serving
+python-dotenv # For managing API keys
+chromadb      # The Vector Database
+sentence-transformers # For generating embeddings (all-MiniLM-L6-v2)
+google-genai # For the Gemini 2.5 Flash API
+pydantic      # Data validation/modeling (used by FastAPI)
